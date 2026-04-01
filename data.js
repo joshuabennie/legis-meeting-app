@@ -77,10 +77,8 @@ const defaultMeetings = {
       room: "Hainkel",
       status: "pending",
       done: false,
-      agenda: false,
       video1: false,
-      video2: false,
-      rollcall: false
+      video2: false
     }
   ]
 };

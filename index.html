@@ -6,7 +6,7 @@
   <title>Legislative Meeting Tracker</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
-<body>
+<body data-theme="light">
   <div class="app-shell">
 
     <header class="topbar">
@@ -14,10 +14,17 @@
         <h1>Legislative Meeting Tracker</h1>
         <p>House / Senate verification workflow</p>
       </div>
+
       <div class="topbar-actions">
         <input type="date" id="meetingDate" />
         <button id="loadBtn">Load Meetings</button>
         <button id="saveResultsBtn">Save Results</button>
+        <button id="resetDayBtn">Reset Day</button>
+
+        <label class="theme-switch">
+          <span>Dark Mode</span>
+          <input type="checkbox" id="themeToggle" />
+        </label>
       </div>
     </header>
 
@@ -51,6 +58,7 @@
           <div class="legend-item"><span class="dot pending"></span> Pending</div>
           <div class="legend-item"><span class="dot verified"></span> Verified</div>
           <div class="legend-item"><span class="dot cancelled"></span> Cancelled</div>
+          <div class="legend-item"><span class="dot progress"></span> In Progress</div>
           <div class="legend-item"><span class="dot complete"></span> Updates Complete</div>
         </section>
 
@@ -69,46 +77,48 @@
           <div class="section-header">
             <h2>House Meetings</h2>
           </div>
-          <table>
-            <thead>
-              <tr>
-                <th>Committee</th>
-                <th>Index</th>
-                <th>Time</th>
-                <th>Room</th>
-                <th>Status</th>
-                <th>Agenda</th>
-                <th>Video P1</th>
-                <th>Video P2</th>
-                <th>Roll Call</th>
-                <th>Done</th>
-              </tr>
-            </thead>
-            <tbody id="houseTableBody"></tbody>
-          </table>
+          <div class="table-wrap">
+            <table class="meeting-table">
+              <thead>
+                <tr>
+                  <th>Committee</th>
+                  <th>Index</th>
+                  <th>Time</th>
+                  <th>Room</th>
+                  <th>Status</th>
+                  <th>Agenda</th>
+                  <th>Video P1</th>
+                  <th>Video P2</th>
+                  <th>Roll Call</th>
+                  <th>Done</th>
+                </tr>
+              </thead>
+              <tbody id="houseTableBody"></tbody>
+            </table>
+          </div>
         </section>
 
         <section class="panel" id="senatePanel">
           <div class="section-header">
             <h2>Senate Meetings</h2>
           </div>
-          <table>
-            <thead>
-              <tr>
-                <th>Committee</th>
-                <th>Index</th>
-                <th>Time</th>
-                <th>Room</th>
-                <th>Status</th>
-                <th>Agenda</th>
-                <th>Video P1</th>
-                <th>Video P2</th>
-                <th>Roll Call</th>
-                <th>Done</th>
-              </tr>
-            </thead>
-            <tbody id="senateTableBody"></tbody>
-          </table>
+          <div class="table-wrap">
+            <table class="meeting-table">
+              <thead>
+                <tr>
+                  <th>Committee</th>
+                  <th>Index</th>
+                  <th>Time</th>
+                  <th>Room</th>
+                  <th>Status</th>
+                  <th>Video P1</th>
+                  <th>Video P2</th>
+                  <th>Done</th>
+                </tr>
+              </thead>
+              <tbody id="senateTableBody"></tbody>
+            </table>
+          </div>
         </section>
 
         <section class="panel">

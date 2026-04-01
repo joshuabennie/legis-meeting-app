@@ -14,58 +14,10 @@ app.get("/api/meetings", async (req, res) => {
 
     const houseMeetings = [];
     const senateMeetings = [];
-    const chambers = {
-      house: "",
-      senate: ""
-    };
+    const seen = new Set();
 
-   // -----------------------------
-// CHAMBER STATUS ONLY
-// -----------------------------
-const bodyText = $("body").text().replace(/\s+/g, " ").trim();
-
-chambers.house = /HOUSE OF REPRESENTATIVES[\s\S]*?(Convened at|In Progress|ORDER OF THE DAY)/i.test(bodyText)
-  ? "Meeting Today"
-  : "No Meeting";
-
-chambers.senate = /SENATE[\s\S]*?(Convened at|In Progress|DAILY DIGEST)/i.test(bodyText)
-  ? "Meeting Today"
-  : "No Meeting";
-
-// SENATE
-const senateMatch = bodyText.match(
-  /SENATE[\s\S]*?Convened at\s+(.+?)\s+and is\s+(.+?)\.\s+DAILY DIGEST/i
-);
-
-if (senateMatch) {
-  chambers.senate = `Convened at ${senateMatch[1]} and is ${senateMatch[2]}.`;
-}
-
-    // fallback in case table parsing misses one
-    if (!chambers.house || !chambers.senate) {
-      const bodyText = $("body").text().replace(/\s+/g, " ").trim();
-
-      const houseMatch = bodyText.match(
-        /HOUSE OF REPRESENTATIVES\s+Convened at\s+(.+?)\s+and is\s+(.+?)\.\s+ORDER OF THE DAY/i
-      );
-      if (houseMatch && !chambers.house) {
-        chambers.house = `Convened at ${houseMatch[1]} and is ${houseMatch[2]}.`;
-      }
-
-      const senateMatch = bodyText.match(
-        /SENATE\s+Convened at\s+(.+?)\s+and is\s+(.+?)\.\s+DAILY DIGEST/i
-      );
-      if (senateMatch && !chambers.senate) {
-        chambers.senate = `Convened at ${senateMatch[1]} and is ${senateMatch[2]}.`;
-      }
-    }
-
-    // -----------------------------
-    // MEETING ROWS
-    // -----------------------------
     let mode = "";
     let stopParsing = false;
-    const seen = new Set();
 
     $("tr").each((i, row) => {
       if (stopParsing) return;
@@ -118,7 +70,7 @@ if (senateMatch) {
 
       let time = "";
       let room = "";
-      let status = "pending";
+      let siteStatus = "scheduled";
 
       const timeMatch = rowText.match(/\d{1,2}:\d{2}\s*(a\.m\.|p\.m\.|AM|PM|am|pm)/i);
       if (timeMatch) {
@@ -133,22 +85,24 @@ if (senateMatch) {
       }
 
       if (mode === "senate") {
-        const roomMatch = rowText.match(/(John J\. Hainkel,\s*Jr\.\s*Room|Room\s+[A-Z])/i);
+        const roomMatch = rowText.match(
+          /(John J\. Hainkel,\s*Jr\.\s*Room|Room\s+[A-Z](?:-[A-Z])?)/i
+        );
         if (roomMatch) {
           room = roomMatch[0].replace(/\s+/g, " ").trim();
         }
       }
 
-      if (/In Progress/i.test(rowText)) status = "verified";
-      if (/Adjourned/i.test(rowText)) status = "pending";
-      if (/Cancelled/i.test(rowText)) status = "issue";
-      if (/Scheduled/i.test(rowText)) status = "pending";
+      if (/In Progress/i.test(rowText)) siteStatus = "in-progress";
+      if (/Adjourned/i.test(rowText)) siteStatus = "adjourned";
+      if (/Cancelled/i.test(rowText)) siteStatus = "cancelled";
+      if (/Scheduled/i.test(rowText)) siteStatus = "scheduled";
 
       const meeting = {
         committee,
         time,
         room,
-        status,
+        siteStatus,
         done: false
       };
 
@@ -161,8 +115,7 @@ if (senateMatch) {
 
     res.json({
       house: houseMeetings,
-      senate: senateMeetings,
-      chambers
+      senate: senateMeetings
     });
   } catch (error) {
     console.error("Scrape failed:", error.message);

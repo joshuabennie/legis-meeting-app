@@ -1,6 +1,7 @@
 const BASE_MEETINGS_KEY = "legislativeMeetingTrackerData";
 const BASE_NOTES_KEY = "legislativeMeetingTrackerNotes";
 const BASE_CHAMBER_KEY = "legislativeMeetingTrackerChambers";
+const THEME_KEY = "legislativeMeetingTrackerTheme";
 
 let meetingsData = { house: [], senate: [] };
 let chamberState = { houseUploaded: false, senateUploaded: false };
@@ -15,6 +16,8 @@ const notesBox = document.getElementById("notesBox");
 const meetingDate = document.getElementById("meetingDate");
 const loadBtn = document.getElementById("loadBtn");
 const saveResultsBtn = document.getElementById("saveResultsBtn");
+const resetDayBtn = document.getElementById("resetDayBtn");
+const themeToggle = document.getElementById("themeToggle");
 const chambersSection = document.getElementById("chambersSection");
 
 function getSelectedDateKey() {
@@ -33,7 +36,7 @@ function getChamberStorageKey() {
   return `${BASE_CHAMBER_KEY}_${getSelectedDateKey()}`;
 }
 
-function defaultMeetingFields(meeting) {
+function defaultHouseMeetingFields(meeting) {
   return {
     ...meeting,
     status: meeting.status ?? "pending",
@@ -45,27 +48,37 @@ function defaultMeetingFields(meeting) {
   };
 }
 
+function defaultSenateMeetingFields(meeting) {
+  return {
+    ...meeting,
+    status: meeting.status ?? "pending",
+    done: meeting.done ?? false,
+    video1: meeting.video1 ?? false,
+    video2: meeting.video2 ?? false
+  };
+}
+
 function loadMeetings() {
   const saved = localStorage.getItem(getMeetingsStorageKey());
   if (saved) {
     const parsed = JSON.parse(saved);
-    parsed.house = (parsed.house || []).map(defaultMeetingFields);
-    parsed.senate = (parsed.senate || []).map(defaultMeetingFields);
+    parsed.house = (parsed.house || []).map(defaultHouseMeetingFields);
+    parsed.senate = (parsed.senate || []).map(defaultSenateMeetingFields);
 
-    parsed.house.forEach(syncMeetingState);
-    parsed.senate.forEach(syncMeetingState);
+    parsed.house.forEach((meeting) => syncMeetingState(meeting, "house"));
+    parsed.senate.forEach((meeting) => syncMeetingState(meeting, "senate"));
 
     meetingsData = parsed;
     return;
   }
 
   meetingsData = {
-    house: (defaultMeetings.house || []).map(defaultMeetingFields),
-    senate: (defaultMeetings.senate || []).map(defaultMeetingFields)
+    house: (defaultMeetings.house || []).map(defaultHouseMeetingFields),
+    senate: (defaultMeetings.senate || []).map(defaultSenateMeetingFields)
   };
 
-  meetingsData.house.forEach(syncMeetingState);
-  meetingsData.senate.forEach(syncMeetingState);
+  meetingsData.house.forEach((meeting) => syncMeetingState(meeting, "house"));
+  meetingsData.senate.forEach((meeting) => syncMeetingState(meeting, "senate"));
 }
 
 function saveMeetings() {
@@ -113,17 +126,24 @@ function getFilteredMeetings(chamberMeetings) {
   });
 }
 
-function hasAnyUpdatesStarted(meeting) {
-  return meeting.agenda || meeting.video1 || meeting.video2 || meeting.rollcall;
+function hasAnyUpdatesStarted(meeting, chamber) {
+  if (chamber === "house") {
+    return meeting.agenda || meeting.video1 || meeting.video2 || meeting.rollcall;
+  }
+  return meeting.video1 || meeting.video2;
 }
 
-function isMeetingComplete(meeting) {
-  const hasVideo = meeting.video1 || meeting.video2;
-  return meeting.agenda && meeting.rollcall && hasVideo;
+function isMeetingComplete(meeting, chamber) {
+  if (chamber === "house") {
+    const hasVideo = meeting.video1 || meeting.video2;
+    return meeting.agenda && meeting.rollcall && hasVideo;
+  }
+
+  return meeting.video1 || meeting.video2;
 }
 
-function syncMeetingState(meeting) {
-  if (isMeetingComplete(meeting)) {
+function syncMeetingState(meeting, chamber) {
+  if (isMeetingComplete(meeting, chamber)) {
     meeting.done = true;
     meeting.status = "verified";
     return;
@@ -144,10 +164,7 @@ function createUpdateCheckbox(checked, onChange) {
   return checkbox;
 }
 
-function createRow(meeting, chamber) {
-  syncMeetingState(meeting);
-
-  const tr = document.createElement("tr");
+function applyRowClass(tr, meeting, chamber) {
   tr.classList.remove(
     "pending-row",
     "verified-row",
@@ -156,19 +173,26 @@ function createRow(meeting, chamber) {
     "complete-row"
   );
 
-  if (isMeetingComplete(meeting)) {
+  if (isMeetingComplete(meeting, chamber)) {
     tr.classList.add("complete-row");
-  } else if (hasAnyUpdatesStarted(meeting)) {
+  } else if (hasAnyUpdatesStarted(meeting, chamber)) {
     tr.classList.add("progress-row");
   } else {
     tr.classList.add(`${meeting.status}-row`);
   }
+}
+
+function createHouseRow(meeting) {
+  syncMeetingState(meeting, "house");
+
+  const tr = document.createElement("tr");
+  applyRowClass(tr, meeting, "house");
 
   const committeeTd = document.createElement("td");
   committeeTd.textContent = meeting.committee;
 
   const indexTd = document.createElement("td");
-  indexTd.textContent = getIndexCode(chamber, meeting.committee);
+  indexTd.textContent = getIndexCode("house", meeting.committee);
 
   const timeTd = document.createElement("td");
   timeTd.textContent = meeting.time;
@@ -199,7 +223,7 @@ function createRow(meeting, chamber) {
       meeting.done = true;
     }
 
-    if (meeting.status !== "verified" && !isMeetingComplete(meeting)) {
+    if (meeting.status !== "verified" && !isMeetingComplete(meeting, "house")) {
       meeting.done = false;
     }
 
@@ -215,7 +239,7 @@ function createRow(meeting, chamber) {
   agendaTd.appendChild(
     createUpdateCheckbox(meeting.agenda, () => {
       meeting.agenda = !meeting.agenda;
-      syncMeetingState(meeting);
+      syncMeetingState(meeting, "house");
       saveMeetings();
       renderTables();
       renderChambers();
@@ -227,7 +251,7 @@ function createRow(meeting, chamber) {
   video1Td.appendChild(
     createUpdateCheckbox(meeting.video1, () => {
       meeting.video1 = !meeting.video1;
-      syncMeetingState(meeting);
+      syncMeetingState(meeting, "house");
       saveMeetings();
       renderTables();
       renderChambers();
@@ -239,7 +263,7 @@ function createRow(meeting, chamber) {
   video2Td.appendChild(
     createUpdateCheckbox(meeting.video2, () => {
       meeting.video2 = !meeting.video2;
-      syncMeetingState(meeting);
+      syncMeetingState(meeting, "house");
       saveMeetings();
       renderTables();
       renderChambers();
@@ -251,7 +275,7 @@ function createRow(meeting, chamber) {
   rollcallTd.appendChild(
     createUpdateCheckbox(meeting.rollcall, () => {
       meeting.rollcall = !meeting.rollcall;
-      syncMeetingState(meeting);
+      syncMeetingState(meeting, "house");
       saveMeetings();
       renderTables();
       renderChambers();
@@ -282,6 +306,104 @@ function createRow(meeting, chamber) {
   return tr;
 }
 
+function createSenateRow(meeting) {
+  syncMeetingState(meeting, "senate");
+
+  const tr = document.createElement("tr");
+  applyRowClass(tr, meeting, "senate");
+
+  const committeeTd = document.createElement("td");
+  committeeTd.textContent = meeting.committee;
+
+  const indexTd = document.createElement("td");
+  indexTd.textContent = getIndexCode("senate", meeting.committee);
+
+  const timeTd = document.createElement("td");
+  timeTd.textContent = meeting.time;
+
+  const roomTd = document.createElement("td");
+  roomTd.textContent = meeting.room;
+
+  const statusTd = document.createElement("td");
+  const statusSelect = document.createElement("select");
+  statusSelect.className = "status-select";
+
+  ["pending", "verified", "cancelled"].forEach((status) => {
+    const option = document.createElement("option");
+    option.value = status;
+    option.textContent = status;
+    if (meeting.status === status) option.selected = true;
+    statusSelect.appendChild(option);
+  });
+
+  statusSelect.addEventListener("change", () => {
+    meeting.status = statusSelect.value;
+
+    if (meeting.status === "cancelled") {
+      meeting.done = false;
+    }
+
+    if (meeting.status === "verified") {
+      meeting.done = true;
+    }
+
+    if (meeting.status !== "verified" && !isMeetingComplete(meeting, "senate")) {
+      meeting.done = false;
+    }
+
+    saveMeetings();
+    renderTables();
+    renderChambers();
+  });
+
+  statusTd.appendChild(statusSelect);
+
+  const video1Td = document.createElement("td");
+  video1Td.className = "checkbox-cell";
+  video1Td.appendChild(
+    createUpdateCheckbox(meeting.video1, () => {
+      meeting.video1 = !meeting.video1;
+      syncMeetingState(meeting, "senate");
+      saveMeetings();
+      renderTables();
+      renderChambers();
+    })
+  );
+
+  const video2Td = document.createElement("td");
+  video2Td.className = "checkbox-cell";
+  video2Td.appendChild(
+    createUpdateCheckbox(meeting.video2, () => {
+      meeting.video2 = !meeting.video2;
+      syncMeetingState(meeting, "senate");
+      saveMeetings();
+      renderTables();
+      renderChambers();
+    })
+  );
+
+  const doneTd = document.createElement("td");
+  doneTd.className = "checkbox-cell";
+  const doneCheckbox = document.createElement("input");
+  doneCheckbox.type = "checkbox";
+  doneCheckbox.checked = meeting.done;
+  doneCheckbox.disabled = true;
+  doneTd.appendChild(doneCheckbox);
+
+  tr.append(
+    committeeTd,
+    indexTd,
+    timeTd,
+    roomTd,
+    statusTd,
+    video1Td,
+    video2Td,
+    doneTd
+  );
+
+  return tr;
+}
+
 function renderTables() {
   houseTableBody.innerHTML = "";
   senateTableBody.innerHTML = "";
@@ -290,11 +412,11 @@ function renderTables() {
   const filteredSenate = getFilteredMeetings(meetingsData.senate);
 
   filteredHouse.forEach((meeting) => {
-    houseTableBody.appendChild(createRow(meeting, "house"));
+    houseTableBody.appendChild(createHouseRow(meeting));
   });
 
   filteredSenate.forEach((meeting) => {
-    senateTableBody.appendChild(createRow(meeting, "senate"));
+    senateTableBody.appendChild(createSenateRow(meeting));
   });
 
   updateVisibleSections();
@@ -332,7 +454,10 @@ function updateSummary() {
   document.getElementById("cancelledCount").textContent =
     visibleMeetings.filter((m) => m.status === "cancelled").length;
   document.getElementById("completeCount").textContent =
-    visibleMeetings.filter((m) => isMeetingComplete(m)).length;
+    visibleMeetings.filter((m) => {
+      const chamber = meetingsData.house.includes(m) ? "house" : "senate";
+      return isMeetingComplete(m, chamber);
+    }).length;
 }
 
 function renderChambers() {
@@ -373,7 +498,7 @@ function renderChambers() {
   });
 }
 
-function normalizeLoadedMeetings(list) {
+function normalizeLoadedHouseMeetings(list) {
   return list.map((meeting) => {
     const normalized = {
       ...meeting,
@@ -385,7 +510,22 @@ function normalizeLoadedMeetings(list) {
       rollcall: false
     };
 
-    syncMeetingState(normalized);
+    syncMeetingState(normalized, "house");
+    return normalized;
+  });
+}
+
+function normalizeLoadedSenateMeetings(list) {
+  return list.map((meeting) => {
+    const normalized = {
+      ...meeting,
+      status: "pending",
+      done: false,
+      video1: false,
+      video2: false
+    };
+
+    syncMeetingState(normalized, "senate");
     return normalized;
   });
 }
@@ -394,7 +534,7 @@ function formatBoolean(value) {
   return value ? "Yes" : "No";
 }
 
-function buildMeetingSection(title, meetings, chamberName) {
+function buildHouseMeetingSection(title, meetings) {
   const lines = [];
   lines.push(title);
   lines.push("-".repeat(title.length));
@@ -407,7 +547,7 @@ function buildMeetingSection(title, meetings, chamberName) {
 
   meetings.forEach((meeting, index) => {
     lines.push(`${index + 1}. ${meeting.committee}`);
-    lines.push(`   Index: ${getIndexCode(chamberName, meeting.committee)}`);
+    lines.push(`   Index: ${getIndexCode("house", meeting.committee)}`);
     lines.push(`   Time: ${meeting.time || "N/A"}`);
     lines.push(`   Room: ${meeting.room || "N/A"}`);
     lines.push(`   Status: ${meeting.status}`);
@@ -415,6 +555,32 @@ function buildMeetingSection(title, meetings, chamberName) {
     lines.push(`   Video Part 1 Uploaded: ${formatBoolean(meeting.video1)}`);
     lines.push(`   Video Part 2 Uploaded: ${formatBoolean(meeting.video2)}`);
     lines.push(`   Roll Call Uploaded: ${formatBoolean(meeting.rollcall)}`);
+    lines.push(`   Done: ${formatBoolean(meeting.done)}`);
+    lines.push("");
+  });
+
+  return lines.join("\n");
+}
+
+function buildSenateMeetingSection(title, meetings) {
+  const lines = [];
+  lines.push(title);
+  lines.push("-".repeat(title.length));
+
+  if (!meetings.length) {
+    lines.push("No meetings found.");
+    lines.push("");
+    return lines.join("\n");
+  }
+
+  meetings.forEach((meeting, index) => {
+    lines.push(`${index + 1}. ${meeting.committee}`);
+    lines.push(`   Index: ${getIndexCode("senate", meeting.committee)}`);
+    lines.push(`   Time: ${meeting.time || "N/A"}`);
+    lines.push(`   Room: ${meeting.room || "N/A"}`);
+    lines.push(`   Status: ${meeting.status}`);
+    lines.push(`   Video Part 1 Uploaded: ${formatBoolean(meeting.video1)}`);
+    lines.push(`   Video Part 2 Uploaded: ${formatBoolean(meeting.video2)}`);
     lines.push(`   Done: ${formatBoolean(meeting.done)}`);
     lines.push("");
   });
@@ -440,8 +606,8 @@ function saveResultsToFile() {
     `Senate Chamber: ${senateStatus}`,
     `Senate Chamber Attachments Uploaded: ${formatBoolean(chamberState.senateUploaded)}`,
     "",
-    buildMeetingSection("HOUSE MEETINGS", meetingsData.house, "house"),
-    buildMeetingSection("SENATE MEETINGS", meetingsData.senate, "senate"),
+    buildHouseMeetingSection("HOUSE MEETINGS", meetingsData.house),
+    buildSenateMeetingSection("SENATE MEETINGS", meetingsData.senate),
     "NOTES / UPDATES",
     "---------------",
     notesBox.value.trim() || "No notes entered."
@@ -460,6 +626,17 @@ function saveResultsToFile() {
   URL.revokeObjectURL(url);
 }
 
+function applyTheme(theme) {
+  document.body.setAttribute("data-theme", theme);
+  themeToggle.checked = theme === "dark";
+  localStorage.setItem(THEME_KEY, theme);
+}
+
+function loadTheme() {
+  const savedTheme = localStorage.getItem(THEME_KEY) || "light";
+  applyTheme(savedTheme);
+}
+
 function setTodayDate() {
   const today = new Date().toISOString().split("T")[0];
   meetingDate.value = today;
@@ -471,6 +648,17 @@ function loadDateData() {
   loadNotes();
   renderTables();
   renderChambers();
+}
+
+function resetCurrentDay() {
+  const confirmed = window.confirm(`Reset all saved data for ${getSelectedDateKey()}?`);
+  if (!confirmed) return;
+
+  localStorage.removeItem(getMeetingsStorageKey());
+  localStorage.removeItem(getNotesStorageKey());
+  localStorage.removeItem(getChamberStorageKey());
+
+  loadDateData();
 }
 
 chamberFilter.addEventListener("change", renderTables);
@@ -486,8 +674,8 @@ loadBtn.addEventListener("click", async () => {
     const res = await fetch("http://localhost:3000/api/meetings");
     const data = await res.json();
 
-    meetingsData.house = normalizeLoadedMeetings(data.house);
-    meetingsData.senate = normalizeLoadedMeetings(data.senate);
+    meetingsData.house = normalizeLoadedHouseMeetings(data.house);
+    meetingsData.senate = normalizeLoadedSenateMeetings(data.senate);
 
     saveMeetings();
     renderTables();
@@ -502,5 +690,14 @@ saveResultsBtn.addEventListener("click", () => {
   saveResultsToFile();
 });
 
+resetDayBtn.addEventListener("click", () => {
+  resetCurrentDay();
+});
+
+themeToggle.addEventListener("change", () => {
+  applyTheme(themeToggle.checked ? "dark" : "light");
+});
+
 setTodayDate();
+loadTheme();
 loadDateData();
