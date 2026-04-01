@@ -165,11 +165,15 @@ tr.pending-row {
 }
 
 tr.verified-row {
-  background: #ecfdf5;
+  background: #eef2f7;
 }
 
 tr.cancelled-row {
   background: #fef2f2;
+}
+
+tr.progress-row {
+  background: #e0ecff;
 }
 
 tr.complete-row {
