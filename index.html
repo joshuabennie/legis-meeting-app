@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Legislative Meeting Tracker</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+
+    <header class="topbar">
+      <div>
+        <h1>Legislative Meeting Tracker</h1>
+        <p>House / Senate verification workflow</p>
+      </div>
+      <div class="topbar-actions">
+        <input type="date" id="meetingDate" />
+        <button id="loadBtn">Load Meetings</button>
+      </div>
+    </header>
+
+    <main class="main-grid">
+      <aside class="sidebar">
+        <section class="panel">
+          <h2>Filters</h2>
+
+          <label>
+            Chamber
+            <select id="chamberFilter">
+              <option value="all">All</option>
+              <option value="house">House</option>
+              <option value="senate">Senate</option>
+            </select>
+          </label>
+
+          <label>
+            Status
+            <select id="statusFilter">
+              <option value="all">All</option>
+              <option value="pending">Pending</option>
+              <option value="verified">Verified</option>
+              <option value="cancelled">Cancelled</option>
+            </select>
+          </label>
+        </section>
+
+        <section class="panel">
+          <h2>Legend</h2>
+          <div class="legend-item"><span class="dot pending"></span> Pending</div>
+          <div class="legend-item"><span class="dot verified"></span> Verified</div>
+          <div class="legend-item"><span class="dot cancelled"></span> Cancelled</div>
+          <div class="legend-item"><span class="dot complete"></span> Updates Complete</div>
+        </section>
+
+        <section class="panel">
+          <h2>Summary</h2>
+          <p>Total: <span id="totalCount">0</span></p>
+          <p>Verified: <span id="verifiedCount">0</span></p>
+          <p>Pending: <span id="pendingCount">0</span></p>
+          <p>Cancelled: <span id="cancelledCount">0</span></p>
+          <p>Updates Complete: <span id="completeCount">0</span></p>
+        </section>
+      </aside>
+
+      <section class="content">
+        <section class="panel" id="housePanel">
+          <div class="section-header">
+            <h2>House Meetings</h2>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>Committee</th>
+                <th>Index</th>
+                <th>Time</th>
+                <th>Room</th>
+                <th>Status</th>
+                <th>Agenda</th>
+                <th>Video P1</th>
+                <th>Video P2</th>
+                <th>Roll Call</th>
+                <th>Done</th>
+              </tr>
+            </thead>
+            <tbody id="houseTableBody"></tbody>
+          </table>
+        </section>
+
+        <section class="panel" id="senatePanel">
+          <div class="section-header">
+            <h2>Senate Meetings</h2>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>Committee</th>
+                <th>Index</th>
+                <th>Time</th>
+                <th>Room</th>
+                <th>Status</th>
+                <th>Agenda</th>
+                <th>Video P1</th>
+                <th>Video P2</th>
+                <th>Roll Call</th>
+                <th>Done</th>
+              </tr>
+            </thead>
+            <tbody id="senateTableBody"></tbody>
+          </table>
+        </section>
+
+        <section class="panel">
+          <div class="section-header">
+            <h2>Chambers</h2>
+          </div>
+          <div id="chambersSection"></div>
+        </section>
+
+        <section class="panel">
+          <div class="section-header">
+            <h2>Notes / Updates</h2>
+          </div>
+          <textarea
+            id="notesBox"
+            rows="6"
+            placeholder="Enter notes, schedule changes, missing info, updates..."
+          ></textarea>
+        </section>
+      </section>
+    </main>
+  </div>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
