@@ -3,8 +3,11 @@ const BASE_NOTES_KEY = "legislativeMeetingTrackerNotes";
 const BASE_CHAMBER_KEY = "legislativeMeetingTrackerChambers";
 const THEME_KEY = "legislativeMeetingTrackerTheme";
 
+const AUTO_REFRESH_MS = 30000;
+
 let meetingsData = { house: [], senate: [] };
 let chamberState = { houseUploaded: false, senateUploaded: false };
+let autoRefreshTimer = null;
 
 const houseTableBody = document.getElementById("houseTableBody");
 const senateTableBody = document.getElementById("senateTableBody");
@@ -131,7 +134,10 @@ function getFilteredMeetings(chamberMeetings) {
 }
 
 function updateWorkflowStarted(meeting) {
-  if (meeting.siteStatus === "in-progress") {
+  if (
+    meeting.siteStatus === "in-progress" ||
+    meeting.siteStatus === "adjourned"
+  ) {
     meeting.workflowStarted = true;
   }
 }
@@ -225,6 +231,14 @@ function createHouseRow(meeting) {
 
   const committeeTd = document.createElement("td");
   committeeTd.textContent = meeting.committee;
+
+  if (meeting.siteStatus === "adjourned" && !isMeetingComplete(meeting, "house")) {
+    const alert = document.createElement("div");
+    alert.style.color = "#b91c1c";
+    alert.style.fontSize = "12px";
+    alert.textContent = "Needs attachments";
+    committeeTd.appendChild(alert);
+  }
 
   const indexTd = document.createElement("td");
   indexTd.textContent = getIndexCode("house", meeting.committee);
@@ -354,6 +368,14 @@ function createSenateRow(meeting) {
 
   const committeeTd = document.createElement("td");
   committeeTd.textContent = meeting.committee;
+
+  if (meeting.siteStatus === "adjourned" && !isMeetingComplete(meeting, "senate")) {
+    const alert = document.createElement("div");
+    alert.style.color = "#b91c1c";
+    alert.style.fontSize = "12px";
+    alert.textContent = "Needs attachments";
+    committeeTd.appendChild(alert);
+  }
 
   const indexTd = document.createElement("td");
   indexTd.textContent = getIndexCode("senate", meeting.committee);
@@ -550,7 +572,8 @@ function normalizeLoadedHouseMeetings(list) {
     const normalized = {
       ...meeting,
       siteStatus: meeting.siteStatus || "scheduled",
-      workflowStarted: meeting.siteStatus === "in-progress",
+      workflowStarted:
+        meeting.siteStatus === "in-progress" || meeting.siteStatus === "adjourned",
       status: "pending",
       done: false,
       agenda: false,
@@ -569,7 +592,8 @@ function normalizeLoadedSenateMeetings(list) {
     const normalized = {
       ...meeting,
       siteStatus: meeting.siteStatus || "scheduled",
-      workflowStarted: meeting.siteStatus === "in-progress",
+      workflowStarted:
+        meeting.siteStatus === "in-progress" || meeting.siteStatus === "adjourned",
       status: "pending",
       done: false,
       video1: false,
@@ -714,6 +738,91 @@ function resetCurrentDay() {
   loadDateData();
 }
 
+async function refreshMeetingsFromScraper(preserveChecks = true) {
+  try {
+    const res = await fetch("http://localhost:3000/api/meetings");
+    const data = await res.json();
+
+    if (!preserveChecks) {
+      meetingsData.house = normalizeLoadedHouseMeetings(data.house);
+      meetingsData.senate = normalizeLoadedSenateMeetings(data.senate);
+    } else {
+      meetingsData.house = mergeHouseMeetings(meetingsData.house, data.house);
+      meetingsData.senate = mergeSenateMeetings(meetingsData.senate, data.senate);
+    }
+
+    saveMeetings();
+    renderTables();
+    renderChambers();
+  } catch (err) {
+    console.error("Auto-refresh failed:", err);
+  }
+}
+
+function mergeHouseMeetings(existingMeetings, scrapedMeetings) {
+  return scrapedMeetings.map((scrapedMeeting) => {
+    const match = existingMeetings.find(
+      (existing) => existing.committee === scrapedMeeting.committee
+    );
+
+    const merged = {
+      committee: scrapedMeeting.committee,
+      time: scrapedMeeting.time,
+      room: scrapedMeeting.room,
+      siteStatus: scrapedMeeting.siteStatus || "scheduled",
+      workflowStarted:
+        match?.workflowStarted ||
+        scrapedMeeting.siteStatus === "in-progress" ||
+        scrapedMeeting.siteStatus === "adjourned",
+      status: match?.status || "pending",
+      done: match?.done || false,
+      agenda: match?.agenda || false,
+      video1: match?.video1 || false,
+      video2: match?.video2 || false,
+      rollcall: match?.rollcall || false
+    };
+
+    syncMeetingState(merged, "house");
+    return merged;
+  });
+}
+
+function mergeSenateMeetings(existingMeetings, scrapedMeetings) {
+  return scrapedMeetings.map((scrapedMeeting) => {
+    const match = existingMeetings.find(
+      (existing) => existing.committee === scrapedMeeting.committee
+    );
+
+    const merged = {
+      committee: scrapedMeeting.committee,
+      time: scrapedMeeting.time,
+      room: scrapedMeeting.room,
+      siteStatus: scrapedMeeting.siteStatus || "scheduled",
+      workflowStarted:
+        match?.workflowStarted ||
+        scrapedMeeting.siteStatus === "in-progress" ||
+        scrapedMeeting.siteStatus === "adjourned",
+      status: match?.status || "pending",
+      done: match?.done || false,
+      video1: match?.video1 || false,
+      video2: match?.video2 || false
+    };
+
+    syncMeetingState(merged, "senate");
+    return merged;
+  });
+}
+
+function startAutoRefresh() {
+  if (autoRefreshTimer) {
+    clearInterval(autoRefreshTimer);
+  }
+
+  autoRefreshTimer = setInterval(() => {
+    refreshMeetingsFromScraper(true);
+  }, AUTO_REFRESH_MS);
+}
+
 chamberFilter.addEventListener("change", renderTables);
 statusFilter.addEventListener("change", renderTables);
 notesBox.addEventListener("input", saveNotes);
@@ -724,15 +833,7 @@ meetingDate.addEventListener("change", () => {
 
 loadBtn.addEventListener("click", async () => {
   try {
-    const res = await fetch("http://localhost:3000/api/meetings");
-    const data = await res.json();
-
-    meetingsData.house = normalizeLoadedHouseMeetings(data.house);
-    meetingsData.senate = normalizeLoadedSenateMeetings(data.senate);
-
-    saveMeetings();
-    renderTables();
-    renderChambers();
+    await refreshMeetingsFromScraper(false);
   } catch (err) {
     console.error(err);
     alert("Failed to load meetings from scraper.");
@@ -754,3 +855,4 @@ themeToggle.addEventListener("change", () => {
 setTodayDate();
 loadTheme();
 loadDateData();
+startAutoRefresh();
