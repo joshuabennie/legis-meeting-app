@@ -39,6 +39,8 @@ function getChamberStorageKey() {
 function defaultHouseMeetingFields(meeting) {
   return {
     ...meeting,
+    siteStatus: meeting.siteStatus ?? "scheduled",
+    workflowStarted: meeting.workflowStarted ?? false,
     status: meeting.status ?? "pending",
     done: meeting.done ?? false,
     agenda: meeting.agenda ?? false,
@@ -51,6 +53,8 @@ function defaultHouseMeetingFields(meeting) {
 function defaultSenateMeetingFields(meeting) {
   return {
     ...meeting,
+    siteStatus: meeting.siteStatus ?? "scheduled",
+    workflowStarted: meeting.workflowStarted ?? false,
     status: meeting.status ?? "pending",
     done: meeting.done ?? false,
     video1: meeting.video1 ?? false,
@@ -126,11 +130,17 @@ function getFilteredMeetings(chamberMeetings) {
   });
 }
 
+function updateWorkflowStarted(meeting) {
+  if (meeting.siteStatus === "in-progress") {
+    meeting.workflowStarted = true;
+  }
+}
+
 function hasAnyUpdatesStarted(meeting, chamber) {
   if (chamber === "house") {
-    return meeting.agenda || meeting.video1 || meeting.video2 || meeting.rollcall;
+    return meeting.workflowStarted || meeting.agenda || meeting.video1 || meeting.video2 || meeting.rollcall;
   }
-  return meeting.video1 || meeting.video2;
+  return meeting.workflowStarted || meeting.video1 || meeting.video2;
 }
 
 function isMeetingComplete(meeting, chamber) {
@@ -143,6 +153,8 @@ function isMeetingComplete(meeting, chamber) {
 }
 
 function syncMeetingState(meeting, chamber) {
+  updateWorkflowStarted(meeting);
+
   if (isMeetingComplete(meeting, chamber)) {
     meeting.done = true;
     meeting.status = "verified";
@@ -164,6 +176,27 @@ function createUpdateCheckbox(checked, onChange) {
   return checkbox;
 }
 
+function createLiveStatusBadge(siteStatus) {
+  const span = document.createElement("span");
+  span.classList.add("live-status-badge");
+
+  if (siteStatus === "in-progress") {
+    span.classList.add("live-status-in-progress");
+    span.textContent = "In Progress";
+  } else if (siteStatus === "adjourned") {
+    span.classList.add("live-status-adjourned");
+    span.textContent = "Adjourned";
+  } else if (siteStatus === "cancelled") {
+    span.classList.add("live-status-cancelled");
+    span.textContent = "Cancelled";
+  } else {
+    span.classList.add("live-status-scheduled");
+    span.textContent = "Scheduled";
+  }
+
+  return span;
+}
+
 function applyRowClass(tr, meeting, chamber) {
   tr.classList.remove(
     "pending-row",
@@ -175,6 +208,8 @@ function applyRowClass(tr, meeting, chamber) {
 
   if (isMeetingComplete(meeting, chamber)) {
     tr.classList.add("complete-row");
+  } else if (meeting.siteStatus === "cancelled" || meeting.status === "cancelled") {
+    tr.classList.add("cancelled-row");
   } else if (hasAnyUpdatesStarted(meeting, chamber)) {
     tr.classList.add("progress-row");
   } else {
@@ -199,6 +234,10 @@ function createHouseRow(meeting) {
 
   const roomTd = document.createElement("td");
   roomTd.textContent = meeting.room;
+
+  const liveStatusTd = document.createElement("td");
+  liveStatusTd.className = "checkbox-cell";
+  liveStatusTd.appendChild(createLiveStatusBadge(meeting.siteStatus));
 
   const statusTd = document.createElement("td");
   const statusSelect = document.createElement("select");
@@ -295,6 +334,7 @@ function createHouseRow(meeting) {
     indexTd,
     timeTd,
     roomTd,
+    liveStatusTd,
     statusTd,
     agendaTd,
     video1Td,
@@ -323,6 +363,10 @@ function createSenateRow(meeting) {
 
   const roomTd = document.createElement("td");
   roomTd.textContent = meeting.room;
+
+  const liveStatusTd = document.createElement("td");
+  liveStatusTd.className = "checkbox-cell";
+  liveStatusTd.appendChild(createLiveStatusBadge(meeting.siteStatus));
 
   const statusTd = document.createElement("td");
   const statusSelect = document.createElement("select");
@@ -395,6 +439,7 @@ function createSenateRow(meeting) {
     indexTd,
     timeTd,
     roomTd,
+    liveStatusTd,
     statusTd,
     video1Td,
     video2Td,
@@ -434,16 +479,22 @@ function updateSummary() {
   const selectedChamber = chamberFilter.value;
 
   let visibleMeetings = [];
+  let completeCount = 0;
 
   if (selectedChamber === "all") {
     visibleMeetings = [
       ...getFilteredMeetings(meetingsData.house),
       ...getFilteredMeetings(meetingsData.senate)
     ];
+    completeCount =
+      meetingsData.house.filter((m) => isMeetingComplete(m, "house")).length +
+      meetingsData.senate.filter((m) => isMeetingComplete(m, "senate")).length;
   } else if (selectedChamber === "house") {
     visibleMeetings = getFilteredMeetings(meetingsData.house);
+    completeCount = meetingsData.house.filter((m) => isMeetingComplete(m, "house")).length;
   } else if (selectedChamber === "senate") {
     visibleMeetings = getFilteredMeetings(meetingsData.senate);
+    completeCount = meetingsData.senate.filter((m) => isMeetingComplete(m, "senate")).length;
   }
 
   document.getElementById("totalCount").textContent = visibleMeetings.length;
@@ -453,11 +504,7 @@ function updateSummary() {
     visibleMeetings.filter((m) => m.status === "pending").length;
   document.getElementById("cancelledCount").textContent =
     visibleMeetings.filter((m) => m.status === "cancelled").length;
-  document.getElementById("completeCount").textContent =
-    visibleMeetings.filter((m) => {
-      const chamber = meetingsData.house.includes(m) ? "house" : "senate";
-      return isMeetingComplete(m, chamber);
-    }).length;
+  document.getElementById("completeCount").textContent = completeCount;
 }
 
 function renderChambers() {
@@ -502,6 +549,8 @@ function normalizeLoadedHouseMeetings(list) {
   return list.map((meeting) => {
     const normalized = {
       ...meeting,
+      siteStatus: meeting.siteStatus || "scheduled",
+      workflowStarted: meeting.siteStatus === "in-progress",
       status: "pending",
       done: false,
       agenda: false,
@@ -519,6 +568,8 @@ function normalizeLoadedSenateMeetings(list) {
   return list.map((meeting) => {
     const normalized = {
       ...meeting,
+      siteStatus: meeting.siteStatus || "scheduled",
+      workflowStarted: meeting.siteStatus === "in-progress",
       status: "pending",
       done: false,
       video1: false,
@@ -550,7 +601,8 @@ function buildHouseMeetingSection(title, meetings) {
     lines.push(`   Index: ${getIndexCode("house", meeting.committee)}`);
     lines.push(`   Time: ${meeting.time || "N/A"}`);
     lines.push(`   Room: ${meeting.room || "N/A"}`);
-    lines.push(`   Status: ${meeting.status}`);
+    lines.push(`   Live Status: ${meeting.siteStatus}`);
+    lines.push(`   Workflow Status: ${meeting.status}`);
     lines.push(`   Agenda Uploaded: ${formatBoolean(meeting.agenda)}`);
     lines.push(`   Video Part 1 Uploaded: ${formatBoolean(meeting.video1)}`);
     lines.push(`   Video Part 2 Uploaded: ${formatBoolean(meeting.video2)}`);
@@ -578,7 +630,8 @@ function buildSenateMeetingSection(title, meetings) {
     lines.push(`   Index: ${getIndexCode("senate", meeting.committee)}`);
     lines.push(`   Time: ${meeting.time || "N/A"}`);
     lines.push(`   Room: ${meeting.room || "N/A"}`);
-    lines.push(`   Status: ${meeting.status}`);
+    lines.push(`   Live Status: ${meeting.siteStatus}`);
+    lines.push(`   Workflow Status: ${meeting.status}`);
     lines.push(`   Video Part 1 Uploaded: ${formatBoolean(meeting.video1)}`);
     lines.push(`   Video Part 2 Uploaded: ${formatBoolean(meeting.video2)}`);
     lines.push(`   Done: ${formatBoolean(meeting.done)}`);

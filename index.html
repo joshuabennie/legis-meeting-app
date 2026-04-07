@@ -8,7 +8,6 @@
 </head>
 <body data-theme="light">
   <div class="app-shell">
-
     <header class="topbar">
       <div>
         <h1>Legislative Meeting Tracker</h1>
@@ -58,7 +57,7 @@
           <div class="legend-item"><span class="dot pending"></span> Pending</div>
           <div class="legend-item"><span class="dot verified"></span> Verified</div>
           <div class="legend-item"><span class="dot cancelled"></span> Cancelled</div>
-          <div class="legend-item"><span class="dot progress"></span> In Progress</div>
+          <div class="legend-item"><span class="dot progress"></span> In Progress / Needs Follow-Up</div>
           <div class="legend-item"><span class="dot complete"></span> Updates Complete</div>
         </section>
 
@@ -78,13 +77,14 @@
             <h2>House Meetings</h2>
           </div>
           <div class="table-wrap">
-            <table class="meeting-table">
+            <table class="meeting-table house-table">
               <thead>
                 <tr>
                   <th>Committee</th>
                   <th>Index</th>
                   <th>Time</th>
                   <th>Room</th>
+                  <th>Live Status</th>
                   <th>Status</th>
                   <th>Agenda</th>
                   <th>Video P1</th>
@@ -103,13 +103,14 @@
             <h2>Senate Meetings</h2>
           </div>
           <div class="table-wrap">
-            <table class="meeting-table">
+            <table class="meeting-table senate-table">
               <thead>
                 <tr>
                   <th>Committee</th>
                   <th>Index</th>
                   <th>Time</th>
                   <th>Room</th>
+                  <th>Live Status</th>
                   <th>Status</th>
                   <th>Video P1</th>
                   <th>Video P2</th>
